@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__plugin_ecc_exa__web_fetch_exa",
+      "Bash(curl -s \"https://vr.justeasy.cn/view/160221k2hr30m1n7.html\")",
+      "mcp__plugin_ecc_playwright__browser_navigate",
+      "Bash(grep -oE '\\\\.[A-Za-z_]+__[A-Za-z_0-9]+[^{]*\\\\{[^}]{0,300}\\\\}')",
+      "Bash(grep -oE '\\\\.[A-Za-z_]+__[A-Za-z_0-9]+[^{]*\\\\{[^}]{0,500}\\\\}')",
+      "mcp__plugin_ecc_exa__web_search_exa",
+      "Bash(npm run *)",
+      "Bash(curl -s \"https://res1.justeasy.cn/vr_justeasy/_next/static/chunks/app/\\(full\\)/view/%5Bslug%5D/page-09e87630f7faf0c4.js\")",
+      "Bash(curl -s \"https://res1.justeasy.cn/vr_justeasy/_next/static/chunks/app/\\(pageList\\)/layout-025c5aa982960a01.js\")",
+      "Bash(curl -s \"https://res1.justeasy.cn/vr_justeasy/_next/static/chunks/8420-192103684eb3dec0.js\")",
+      "Bash(curl -s \"https://res1.justeasy.cn/vr_justeasy/_next/static/chunks/785-5877a95652b4f962.js\")",
+      "Bash(curl -s \"https://vrpic.justeasy.cn/thumb/pano/20201009/32-105827_5f7fd1d3394c4.tiles/thumb.jpg\" -o /Users/xiongxianjun/tool/work-space/front-end/meta-store/public/textures/scene-dining.jpg)",
+      "Bash(curl -s \"https://vrpic.justeasy.cn/thumb/pano/20201009/32-110131_5f7fd28b8cefe.tiles/thumb.jpg\" -o /Users/xiongxianjun/tool/work-space/front-end/meta-store/public/textures/scene-kitchen-real.jpg)",
+      "Bash(curl -s \"https://vrpic.justeasy.cn/pano/20201009/32-105827_5f7fd1d3394c4.tiles/preview.jpg\" -o /tmp/scene1_cubestrip.jpg)",
+      "Bash(curl -s \"https://vrpic.justeasy.cn/pano/20201009/32-110131_5f7fd28b8cefe.tiles/preview.jpg\" -o /tmp/scene2_cubestrip.jpg)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" \"https://vrpic.justeasy.cn/pano/20201009/32-105827_5f7fd1d3394c4.jpg\")",
+      "Bash(curl --version)",
+      "Bash(git init *)",
+      "Bash(git add *)"
+    ]
+  }
+}
