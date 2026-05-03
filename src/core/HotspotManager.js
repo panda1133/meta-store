@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const ARROW_SVG = `<svg viewBox="0 0 24 24"><path d="M16 12l-6-6v4H4v4h6v4l6-6z" opacity="0.9"/><circle cx="12" cy="12" r="11" fill="none" stroke="white" stroke-width="1.5" stroke-dasharray="3 2" opacity="0.4"/></svg>`;
+const ARROW_SVG = `<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="18" fill="rgba(255,141,45,0.25)" stroke="rgba(255,255,255,0.8)" stroke-width="1.5"/><path d="M16 12l8 8-8 8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const INFO_SVG = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="white" stroke-width="1.5"/><path d="M12 8v0M12 12v4" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>`;
 

@@ -2,41 +2,49 @@ import PanoramaViewer from './core/PanoramaViewer.js';
 import HotspotManager from './core/HotspotManager.js';
 import SceneLoader from './core/SceneLoader.js';
 
-// Real scene data from https://vr.justeasy.cn/view/160221k2hr30m1n7.html
-const DEMO_SCENES = [
+// Scene data from https://vr.justeasy.cn/view/160221k2hr30m1n7.html
+// Tour: 擂初味擂椒拌饭效果图 (ID: 12898409)
+const SCENE_GROUPS = [
   {
-    id: 'scene-dining',
-    title: '堂食',
-    imageUrl: '/textures/pano-dining.jpg',
-    thumbUrl: 'https://vrpic.justeasy.cn/thumb/pano/20201009/32-105827_5f7fd1d3394c4.tiles/thumb.jpg',
-    initialView: { lon: 0, lat: 0 },
-    hotspots: [
+    name: '默认',
+    scenes: [
       {
-        id: 'hs-to-kitchen',
-        title: '前往后厨',
-        type: 'scene',
-        targetScene: 'scene-kitchen',
-        position: { x: -350, y: 20, z: 300 },
+        id: 'scene-dining',
+        title: '堂食',
+        imageUrl: '/textures/pano-dining.jpg',
+        thumbUrl: '/textures/thumb-dining.jpg',
+        initialView: { lon: 0, lat: 0 },
+        hotspots: [
+          {
+            id: 'hs-to-kitchen',
+            title: '前往后厨',
+            type: 'scene',
+            targetScene: 'scene-kitchen',
+            position: { x: -250, y: 0, z: 433 },
+          },
+        ],
       },
-    ],
-  },
-  {
-    id: 'scene-kitchen',
-    title: '后厨',
-    imageUrl: '/textures/pano-kitchen.jpg',
-    thumbUrl: 'https://vrpic.justeasy.cn/thumb/pano/20201009/32-110131_5f7fd28b8cefe.tiles/thumb.jpg',
-    initialView: { lon: 180, lat: 0 },
-    hotspots: [
       {
-        id: 'hs-to-dining',
-        title: '返回堂食',
-        type: 'scene',
-        targetScene: 'scene-dining',
-        position: { x: 350, y: 20, z: -300 },
+        id: 'scene-kitchen',
+        title: '后厨',
+        imageUrl: '/textures/pano-kitchen.jpg',
+        thumbUrl: '/textures/thumb-kitchen.jpg',
+        initialView: { lon: 180, lat: 0 },
+        hotspots: [
+          {
+            id: 'hs-to-dining',
+            title: '返回堂食',
+            type: 'scene',
+            targetScene: 'scene-dining',
+            position: { x: 250, y: 0, z: -433 },
+          },
+        ],
       },
     ],
   },
 ];
+
+const DEMO_SCENES = SCENE_GROUPS.flatMap(g => g.scenes);
 
 class App {
   #viewer;
@@ -117,20 +125,31 @@ class App {
     const list = document.getElementById('scene-list');
     if (!list) return;
 
-    const scenes = this.#sceneLoader.getScenes();
-    scenes.forEach(scene => {
-      const thumb = document.createElement('div');
-      thumb.className = 'scene-thumb';
-      thumb.dataset.sceneId = scene.id;
-      thumb.innerHTML = `
-        <img src="${scene.thumbUrl}" alt="${scene.title}" loading="lazy" />
-        <div class="scene-thumb-label">${scene.title}</div>
-      `;
-      thumb.addEventListener('click', () => {
-        this.#showLoading();
-        this.#sceneLoader.loadScene(scene.id);
+    SCENE_GROUPS.forEach(group => {
+      const label = document.createElement('div');
+      label.className = 'scene-group-label';
+      label.textContent = group.name;
+      list.appendChild(label);
+
+      const row = document.createElement('div');
+      row.className = 'scene-list-row';
+
+      group.scenes.forEach(scene => {
+        const thumb = document.createElement('div');
+        thumb.className = 'scene-thumb';
+        thumb.dataset.sceneId = scene.id;
+        thumb.innerHTML = `
+          <img src="${scene.thumbUrl}" alt="${scene.title}" loading="lazy" />
+          <div class="scene-thumb-label">${scene.title}</div>
+        `;
+        thumb.addEventListener('click', () => {
+          this.#showLoading();
+          this.#sceneLoader.loadScene(scene.id);
+        });
+        row.appendChild(thumb);
       });
-      list.appendChild(thumb);
+
+      list.appendChild(row);
     });
   }
 
@@ -243,7 +262,7 @@ class App {
     if (btnMusic) {
       btnMusic.addEventListener('click', () => {
         if (!this.#bgMusic) {
-          this.#bgMusic = new Audio('https://vrmusic.justeasy.cn/uploads/music/201911/20191106135436_5dc2601c2f476.mp3');
+          this.#bgMusic = new Audio('/textures/bgm.mp3');
           this.#bgMusic.loop = true;
           this.#bgMusic.volume = 0.3;
         }

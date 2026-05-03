@@ -385,9 +385,18 @@ html, body {
   pointer-events: auto;
 }
 
+.scene-group-label {
+  font-size: 12px;
+  color: var(--je-text-secondary);
+  margin-bottom: 4px;
+  padding-left: 4px;
+  letter-spacing: 0.03em;
+}
+
 .scene-list {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+  gap: 4px;
   overflow-x: auto;
   padding: 8px 0;
   scrollbar-width: none;
@@ -396,6 +405,11 @@ html, body {
 
 .scene-list::-webkit-scrollbar {
   display: none;
+}
+
+.scene-list-row {
+  display: flex;
+  gap: 8px;
 }
 
 .scene-thumb {
@@ -633,35 +647,28 @@ html, body {
 }
 
 .hotspot-inner {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.18);
-  border: 2px solid rgba(255, 255, 255, 0.65);
+  width: 48px;
+  height: 48px;
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  transition: background var(--je-transition), border-color var(--je-transition), transform var(--je-transition);
+  transition: transform var(--je-transition);
   animation: je-hotspot-pulse 2.5s ease-in-out infinite;
 }
 
 .hotspot-marker:hover .hotspot-inner {
-  background: rgba(255, 255, 255, 0.3);
-  border-color: #fff;
-  transform: scale(1.1);
+  transform: scale(1.12);
 }
 
 .hotspot-inner svg {
-  width: 20px;
-  height: 20px;
-  fill: #fff;
+  width: 48px;
+  height: 48px;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
 }
 
 @keyframes je-hotspot-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.25); }
-  50% { box-shadow: 0 0 0 10px rgba(255, 255, 255, 0); }
+  0%, 100% { filter: drop-shadow(0 0 0 rgba(255, 141, 45, 0.3)); }
+  50% { filter: drop-shadow(0 0 12px rgba(255, 141, 45, 0.5)); }
 }
 
 .hotspot-label {
@@ -674,15 +681,11 @@ html, body {
   white-space: nowrap;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity var(--je-transition), transform var(--je-transition);
   pointer-events: none;
 }
 
 .hotspot-marker:hover .hotspot-label {
-  opacity: 1;
-  transform: translateY(0);
+  background: rgba(0, 0, 0, 0.8);
 }
 
 /* ===== Hotspot modals (image/video) ===== */
@@ -1121,8 +1124,13 @@ html, body {
   }
 
   .hotspot-inner {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .hotspot-inner svg {
+    width: 40px;
+    height: 40px;
   }
 
   .phone-fab {
