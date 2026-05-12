@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 
-const ARROW_SVG = `<svg viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" fill="rgba(255,141,45,0.3)" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/><path d="M20 14l10 10-10 10" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// Rounded square with double chevron arrows (matches justeasy.cn original)
+const ARROW_SVG = `<svg viewBox="0 0 56 56" width="56" height="56" fill="none"><rect x="8" y="8" width="40" height="40" rx="8" fill="rgba(0,0,0,0.5)" stroke="rgba(255,141,45,0.8)" stroke-width="2"/><path d="M20 32l8-7 8 7" stroke="rgba(255,255,255,0.9)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 24l8-7 8 7" stroke="rgba(255,255,255,0.9)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const INFO_SVG = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="white" stroke-width="1.5"/><path d="M12 8v0M12 12v4" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>`;
 
@@ -54,14 +55,25 @@ export default class HotspotManager {
 
     const svgIcon = icon || ICON_MAP[type] || INFO_SVG;
 
-    el.innerHTML = `
-      <div class="hotspot-hit-area">
-        <div class="hotspot-pulse-ring"></div>
-        <div class="hotspot-pulse-ring hotspot-pulse-ring-2"></div>
-        <div class="hotspot-inner">${svgIcon}</div>
-      </div>
-      ${title ? `<div class="hotspot-label">${title}</div>` : ''}
-    `;
+    if (type === 'scene') {
+      el.innerHTML = `
+        ${title ? `<div class="hotspot-label hotspot-label-top">${title}</div>` : ''}
+        <div class="hotspot-hit-area hotspot-scene-hit">
+          <div class="hotspot-pulse-ring hotspot-pulse-square"></div>
+          <div class="hotspot-pulse-ring hotspot-pulse-square hotspot-pulse-ring-2"></div>
+          <div class="hotspot-inner">${svgIcon}</div>
+        </div>
+      `;
+    } else {
+      el.innerHTML = `
+        <div class="hotspot-hit-area">
+          <div class="hotspot-pulse-ring"></div>
+          <div class="hotspot-pulse-ring hotspot-pulse-ring-2"></div>
+          <div class="hotspot-inner">${svgIcon}</div>
+        </div>
+        ${title ? `<div class="hotspot-label">${title}</div>` : ''}
+      `;
+    }
 
     el.addEventListener('click', (e) => {
       e.stopPropagation();

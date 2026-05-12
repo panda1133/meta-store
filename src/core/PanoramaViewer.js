@@ -473,7 +473,7 @@ export default class PanoramaViewer {
           texture.minFilter = THREE.LinearFilter;
           texture.magFilter = THREE.LinearFilter;
 
-          if (this.#texture) this.#texture.dispose();
+          const oldTexture = this.#texture;
           this.#texture = texture;
 
           this.#scene.background = null;
@@ -481,6 +481,8 @@ export default class PanoramaViewer {
           this.#sphere.material.map = texture;
           this.#sphere.material.needsUpdate = true;
           this.#renderMode = 'equirect';
+
+          if (oldTexture) oldTexture.dispose();
 
           if (this.#onLoad) this.#onLoad(texture);
           resolve(texture);
@@ -513,16 +515,14 @@ export default class PanoramaViewer {
         (cubeTexture) => {
           cubeTexture.colorSpace = THREE.SRGBColorSpace;
 
-          if (this.#texture && this.#texture.isCubeTexture) {
-            this.#texture.dispose();
-          } else if (this.#texture) {
-            this.#texture.dispose();
-          }
+          const oldTexture = this.#texture;
 
           this.#texture = cubeTexture;
           this.#sphere.visible = false;
           this.#scene.background = cubeTexture;
           this.#renderMode = 'cube';
+
+          if (oldTexture) oldTexture.dispose();
 
           if (this.#onLoad) this.#onLoad(cubeTexture);
           resolve(cubeTexture);

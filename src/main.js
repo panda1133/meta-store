@@ -16,10 +16,10 @@ const SCENE_GROUPS = [
         hotspots: [
           {
             id: 'hs-to-kitchen',
-            title: '前往后厨',
+            title: '后厨',
             type: 'scene',
             targetScene: 'scene-kitchen',
-            position: { x: -250, y: 0, z: 433 },
+            position: { x: 0, y: -30, z: 500 },
           },
         ],
       },
@@ -27,16 +27,15 @@ const SCENE_GROUPS = [
         id: 'scene-kitchen',
         title: '后厨',
         cubeBasePath: '/textures/cube-kitchen',
-        imageUrl: '/textures/pano-kitchen.jpg',
         thumbUrl: '/textures/thumb-kitchen.jpg',
         initialView: { lon: 180, lat: 0 },
         hotspots: [
           {
             id: 'hs-to-dining',
-            title: '返回堂食',
+            title: '堂食',
             type: 'scene',
             targetScene: 'scene-dining',
-            position: { x: 250, y: 0, z: -433 },
+            position: { x: 0, y: -30, z: -500 },
           },
         ],
       },

@@ -219,6 +219,19 @@ html, body {
   margin-top: 1px;
 }
 
+.top-bar-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.top-bar-views {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+  font-variant-numeric: tabular-nums;
+}
+
 .top-bar-btn {
   display: flex;
   align-items: center;
@@ -704,6 +717,48 @@ html, body {
   to { transform: rotate(360deg); }
 }
 
+/* ===== Bottom toolbar ===== */
+.bottom-toolbar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 44;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.bottom-toolbar-left,
+.bottom-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  pointer-events: auto;
+}
+
+.bottom-tool-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  transition: color var(--je-transition);
+  padding: 0;
+}
+
+.bottom-tool-btn:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+
 /* ===== Brand bar ===== */
 .brand-bar {
   position: absolute;
@@ -779,7 +834,7 @@ html, body {
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.4));
 }
 
-/* Pulse ripple rings */
+/* Pulse ripple rings (circular, for non-scene hotspots) */
 .hotspot-pulse-ring {
   position: absolute;
   inset: 0;
@@ -804,6 +859,61 @@ html, body {
   }
 }
 
+/* Scene hotspot: rounded square pulse */
+.hotspot-scene-hit {
+  width: 64px;
+  height: 64px;
+}
+
+.hotspot-scene-hit .hotspot-inner {
+  width: 56px;
+  height: 56px;
+}
+
+.hotspot-scene-hit .hotspot-inner svg {
+  width: 56px;
+  height: 56px;
+}
+
+.hotspot-pulse-square {
+  border-radius: 10px;
+  border: 2px solid rgba(255, 141, 45, 0.35);
+  animation: hotspot-ripple-square 2.5s ease-out infinite;
+}
+
+.hotspot-pulse-square.hotspot-pulse-ring-2 {
+  animation-delay: 1.25s;
+}
+
+@keyframes hotspot-ripple-square {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+
+/* Label positioned above for scene hotspots */
+.hotspot-label-top {
+  margin-bottom: 4px;
+  margin-top: 0;
+  padding: 3px 12px;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Label positioned below for other hotspots */
 .hotspot-label {
   margin-top: 4px;
   padding: 3px 10px;
