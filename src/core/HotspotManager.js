@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const ARROW_SVG = `<svg viewBox="0 0 40 40" width="40" height="40"><circle cx="20" cy="20" r="18" fill="rgba(255,141,45,0.25)" stroke="rgba(255,255,255,0.8)" stroke-width="1.5"/><path d="M16 12l8 8-8 8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ARROW_SVG = `<svg viewBox="0 0 48 48" width="48" height="48"><circle cx="24" cy="24" r="20" fill="rgba(255,141,45,0.3)" stroke="rgba(255,255,255,0.85)" stroke-width="1.5"/><path d="M20 14l10 10-10 10" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 const INFO_SVG = `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="white" stroke-width="1.5"/><path d="M12 8v0M12 12v4" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>`;
 
@@ -55,7 +55,11 @@ export default class HotspotManager {
     const svgIcon = icon || ICON_MAP[type] || INFO_SVG;
 
     el.innerHTML = `
-      <div class="hotspot-inner">${svgIcon}</div>
+      <div class="hotspot-hit-area">
+        <div class="hotspot-pulse-ring"></div>
+        <div class="hotspot-pulse-ring hotspot-pulse-ring-2"></div>
+        <div class="hotspot-inner">${svgIcon}</div>
+      </div>
       ${title ? `<div class="hotspot-label">${title}</div>` : ''}
     `;
 
@@ -189,11 +193,15 @@ export default class HotspotManager {
       const screen = this.#viewer.projectToScreen(h.worldPos);
 
       if (!screen.visible) {
-        h.el.style.display = 'none';
+        h.el.style.opacity = '0';
+        h.el.style.transform = 'translate(-50%, -50%) scale(0.5)';
+        h.el.style.pointerEvents = 'none';
         continue;
       }
 
-      h.el.style.display = '';
+      h.el.style.opacity = '1';
+      h.el.style.transform = 'translate(-50%, -50%) scale(1)';
+      h.el.style.pointerEvents = 'auto';
       h.el.style.left = `${screen.x}px`;
       h.el.style.top = `${screen.y}px`;
     }

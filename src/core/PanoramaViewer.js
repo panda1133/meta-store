@@ -5,9 +5,12 @@ const DEFAULTS = {
   minFov: 30,
   maxFov: 90,
   autoRotateSpeed: 0.3,
-  dampingFactor: 0.08,
+  dampingFactor: 0.12,
   rotateSpeed: -0.25,
   sphereRadius: 500,
+  friction: 0.95,
+  autoRotateResumeDelay: 3000,
+  crossfadeDuration: 600,
 };
 
 export default class PanoramaViewer {
@@ -18,6 +21,10 @@ export default class PanoramaViewer {
   #sphere;
   #texture;
   #rafId;
+  #lastTime = 0;
+
+  // Render mode: 'equirect' or 'cube'
+  #renderMode = 'equirect';
 
   // Camera control state
   #isDown = false;
@@ -30,6 +37,13 @@ export default class PanoramaViewer {
   #phi = 0;
   #theta = 0;
 
+  // Inertia
+  #velocityLon = 0;
+  #velocityLat = 0;
+  #lastDx = 0;
+  #lastDy = 0;
+  #lastMoveTime = 0;
+
   // Settings
   #autoRotate = false;
   #autoRotateSpeed;
@@ -38,6 +52,12 @@ export default class PanoramaViewer {
   #fov;
   #minFov;
   #maxFov;
+  #friction;
+
+  // Auto-rotate resume
+  #autoRotateResumeDelay;
+  #autoRotateResumeTimer = null;
+  #autoRotatePaused = false;
 
   // Gyroscope
   #gyroEnabled = false;
@@ -46,6 +66,8 @@ export default class PanoramaViewer {
   #gyroGamma = 0;
   #gyroQuat = new THREE.Quaternion();
   #gyroEuler = new THREE.Euler();
+  #gyroOffsetLon = 0;
+  #gyroOffsetLat = 0;
 
   // VR mode
   #vrEnabled = false;
@@ -55,11 +77,16 @@ export default class PanoramaViewer {
 
   // Crossfade transition
   #transitioning = false;
+  #crossfadeDuration;
+  #oldSphere = null;
 
   // Callbacks
   #onLoad = null;
   #onProgress = null;
   #onChange = null;
+
+  // Touch state
+  #touchCount = 0;
 
   constructor(container, options = {}) {
     this.#container = container;
@@ -69,6 +96,9 @@ export default class PanoramaViewer {
     this.#autoRotateSpeed = options.autoRotateSpeed ?? DEFAULTS.autoRotateSpeed;
     this.#dampingFactor = options.dampingFactor ?? DEFAULTS.dampingFactor;
     this.#rotateSpeed = options.rotateSpeed ?? DEFAULTS.rotateSpeed;
+    this.#friction = options.friction ?? DEFAULTS.friction;
+    this.#autoRotateResumeDelay = options.autoRotateResumeDelay ?? DEFAULTS.autoRotateResumeDelay;
+    this.#crossfadeDuration = options.crossfadeDuration ?? DEFAULTS.crossfadeDuration;
 
     this.#init();
     this.#bindEvents();
@@ -78,22 +108,18 @@ export default class PanoramaViewer {
     const w = this.#container.clientWidth;
     const h = this.#container.clientHeight;
 
-    // Scene
     this.#scene = new THREE.Scene();
 
-    // Camera
     this.#camera = new THREE.PerspectiveCamera(this.#fov, w / h, 1, 1100);
     this.#camera.target = new THREE.Vector3(0, 0, 0);
 
-    // Renderer
     this.#renderer = new THREE.WebGLRenderer({ antialias: true });
     this.#renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.#renderer.setSize(w, h);
     this.#container.appendChild(this.#renderer.domElement);
 
-    // Sphere (inverted for interior view)
     const geometry = new THREE.SphereGeometry(DEFAULTS.sphereRadius, 64, 40);
-    geometry.scale(-1, 1, 1); // Flip normals for interior
+    geometry.scale(-1, 1, 1);
     this.#sphere = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial());
     this.#scene.add(this.#sphere);
   }
@@ -101,44 +127,74 @@ export default class PanoramaViewer {
   #bindEvents() {
     const el = this.#renderer.domElement;
 
-    // Pointer events (mouse + touch unified)
     el.addEventListener('pointerdown', this.#onPointerDown);
     el.addEventListener('pointermove', this.#onPointerMove);
     el.addEventListener('pointerup', this.#onPointerUp);
     el.addEventListener('pointerleave', this.#onPointerUp);
-
-    // Wheel zoom
     el.addEventListener('wheel', this.#onWheel, { passive: false });
-
-    // Touch pinch zoom
     el.addEventListener('touchstart', this.#onTouchStart, { passive: false });
     el.addEventListener('touchmove', this.#onTouchMove, { passive: false });
+    el.addEventListener('touchend', this.#onTouchEnd, { passive: false });
 
-    // Resize
     window.addEventListener('resize', this.#onResize);
   }
 
+  #getSensitivity() {
+    const fovFactor = this.#fov / DEFAULTS.fov;
+    const screenFactor = Math.min(window.innerWidth, 1920) / 1920;
+    return 0.15 * fovFactor * (0.7 + 0.3 * screenFactor);
+  }
+
   #onPointerDown = (e) => {
+    if (this.#touchCount >= 2) return;
     this.#isDown = true;
     this.#pointerX = e.clientX;
     this.#pointerY = e.clientY;
+    this.#velocityLon = 0;
+    this.#velocityLat = 0;
+    this.#lastDx = 0;
+    this.#lastDy = 0;
     this.#container.style.cursor = 'grabbing';
+
+    this.#pauseAutoRotate();
   };
 
   #onPointerMove = (e) => {
-    if (!this.#isDown) return;
+    if (!this.#isDown || this.#touchCount >= 2) return;
     const dx = e.clientX - this.#pointerX;
     const dy = e.clientY - this.#pointerY;
-    this.#targetLon += dx * 0.15;
-    this.#targetLat -= dy * 0.15;
-    this.#targetLat = Math.max(-85, Math.min(85, this.#targetLat));
+    const sensitivity = this.#getSensitivity();
+
+    if (this.#gyroEnabled) {
+      this.#gyroOffsetLon += dx * sensitivity;
+      this.#gyroOffsetLat -= dy * sensitivity;
+      this.#gyroOffsetLat = Math.max(-30, Math.min(30, this.#gyroOffsetLat));
+    } else {
+      this.#targetLon += dx * sensitivity;
+      this.#targetLat -= dy * sensitivity;
+      this.#targetLat = Math.max(-85, Math.min(85, this.#targetLat));
+    }
+
+    this.#lastDx = dx;
+    this.#lastDy = dy;
+    this.#lastMoveTime = performance.now();
     this.#pointerX = e.clientX;
     this.#pointerY = e.clientY;
   };
 
   #onPointerUp = () => {
+    if (!this.#isDown) return;
     this.#isDown = false;
     this.#container.style.cursor = 'grab';
+
+    const timeSinceMove = performance.now() - this.#lastMoveTime;
+    if (timeSinceMove < 80) {
+      const sensitivity = this.#getSensitivity();
+      this.#velocityLon = this.#lastDx * sensitivity * 0.5;
+      this.#velocityLat = -this.#lastDy * sensitivity * 0.5;
+    }
+
+    this.#scheduleAutoRotateResume();
   };
 
   #onWheel = (e) => {
@@ -150,19 +206,21 @@ export default class PanoramaViewer {
     this.#notifyChange();
   };
 
-  // Pinch zoom
   #lastTouchDist = 0;
 
   #onTouchStart = (e) => {
+    this.#touchCount = e.touches.length;
     if (e.touches.length === 2) {
       e.preventDefault();
       const dx = e.touches[0].clientX - e.touches[1].clientX;
       const dy = e.touches[0].clientY - e.touches[1].clientY;
       this.#lastTouchDist = Math.sqrt(dx * dx + dy * dy);
+      this.#isDown = false;
     }
   };
 
   #onTouchMove = (e) => {
+    this.#touchCount = e.touches.length;
     if (e.touches.length === 2) {
       e.preventDefault();
       const dx = e.touches[0].clientX - e.touches[1].clientX;
@@ -178,6 +236,10 @@ export default class PanoramaViewer {
     }
   };
 
+  #onTouchEnd = (e) => {
+    this.#touchCount = e.touches.length;
+  };
+
   #onResize = () => {
     const w = this.#container.clientWidth;
     const h = this.#container.clientHeight;
@@ -186,18 +248,56 @@ export default class PanoramaViewer {
     this.#renderer.setSize(w, h);
   };
 
+  // Auto-rotate pause/resume
+  #pauseAutoRotate() {
+    if (this.#autoRotateResumeTimer) {
+      clearTimeout(this.#autoRotateResumeTimer);
+      this.#autoRotateResumeTimer = null;
+    }
+    if (this.#autoRotate) {
+      this.#autoRotatePaused = true;
+    }
+  }
+
+  #scheduleAutoRotateResume() {
+    if (!this.#autoRotate || !this.#autoRotatePaused) return;
+    if (this.#autoRotateResumeTimer) clearTimeout(this.#autoRotateResumeTimer);
+    this.#autoRotateResumeTimer = setTimeout(() => {
+      this.#autoRotatePaused = false;
+      this.#autoRotateResumeTimer = null;
+    }, this.#autoRotateResumeDelay);
+  }
+
   // Animation loop
-  #animate = () => {
+  #animate = (time) => {
     this.#rafId = requestAnimationFrame(this.#animate);
 
-    if (this.#autoRotate && !this.#isDown && !this.#gyroEnabled) {
-      this.#targetLon += this.#autoRotateSpeed * 0.015;
+    const dt = this.#lastTime ? Math.min((time - this.#lastTime) / 16.667, 3) : 1;
+    this.#lastTime = time;
+
+    // Auto-rotate (only when not paused and not dragging)
+    if (this.#autoRotate && !this.#autoRotatePaused && !this.#isDown && !this.#gyroEnabled) {
+      this.#targetLon += this.#autoRotateSpeed * 0.015 * dt;
     }
 
-    // Smooth damping (skip when gyroscope active)
+    // Apply inertia when not dragging
+    if (!this.#isDown && !this.#gyroEnabled) {
+      if (Math.abs(this.#velocityLon) > 0.001 || Math.abs(this.#velocityLat) > 0.001) {
+        this.#targetLon += this.#velocityLon * dt;
+        this.#targetLat += this.#velocityLat * dt;
+        this.#targetLat = Math.max(-85, Math.min(85, this.#targetLat));
+
+        const frictionFactor = Math.pow(this.#friction, dt);
+        this.#velocityLon *= frictionFactor;
+        this.#velocityLat *= frictionFactor;
+      }
+    }
+
+    // Smooth damping
     if (!this.#gyroEnabled) {
-      this.#lon += (this.#targetLon - this.#lon) * this.#dampingFactor;
-      this.#lat += (this.#targetLat - this.#lat) * this.#dampingFactor;
+      const dampFactor = 1 - Math.pow(1 - this.#dampingFactor, dt);
+      this.#lon += (this.#targetLon - this.#lon) * dampFactor;
+      this.#lat += (this.#targetLat - this.#lat) * dampFactor;
     }
 
     // Spherical to cartesian
@@ -222,12 +322,10 @@ export default class PanoramaViewer {
 
       this.#renderer.setScissorTest(true);
 
-      // Left eye
       this.#renderer.setViewport(0, 0, halfW, h);
       this.#renderer.setScissor(0, 0, halfW, h);
       this.#renderer.render(this.#scene, this.#vrLeftCamera);
 
-      // Right eye
       this.#renderer.setViewport(halfW, 0, w - halfW, h);
       this.#renderer.setScissor(halfW, 0, w - halfW, h);
       this.#renderer.render(this.#scene, this.#vrRightCamera);
@@ -262,8 +360,11 @@ export default class PanoramaViewer {
     this.#gyroQuat.setFromEuler(this.#gyroEuler);
 
     const angle = new THREE.Euler().setFromQuaternion(this.#gyroQuat, 'YXZ');
-    this.#targetLon = THREE.MathUtils.radToDeg(angle.y);
-    this.#targetLat = THREE.MathUtils.radToDeg(angle.x);
+    const baseLon = THREE.MathUtils.radToDeg(angle.y) + this.#gyroOffsetLon;
+    const baseLat = THREE.MathUtils.radToDeg(angle.x) + this.#gyroOffsetLat;
+
+    this.#targetLon = baseLon;
+    this.#targetLat = Math.max(-85, Math.min(85, baseLat));
     this.#lon = this.#targetLon;
     this.#lat = this.#targetLat;
   };
@@ -278,6 +379,8 @@ export default class PanoramaViewer {
         return false;
       }
     }
+    this.#gyroOffsetLon = 0;
+    this.#gyroOffsetLat = 0;
     this.#gyroEnabled = true;
     window.addEventListener('deviceorientation', this.#onDeviceOrientation);
     return true;
@@ -334,22 +437,35 @@ export default class PanoramaViewer {
     return this.#vrEnabled;
   }
 
-  // === Crossfade Transition ===
+  // === Texture Loading ===
 
   async loadPanorama(url, options = {}) {
     const useCrossfade = options.crossfade !== false;
 
     if (useCrossfade && this.#texture) {
-      return this.#loadWithCrossfade(url);
+      return this.#loadWithCrossfade(url, 'equirect');
     }
-
-    return this.#loadDirect(url);
+    return this.#loadDirect(url, 'equirect');
   }
 
-  #loadDirect(url) {
+  async loadCubePanorama(basePath, options = {}) {
+    const useCrossfade = options.crossfade !== false;
+    if (useCrossfade && (this.#texture || this.#scene.background)) {
+      return this.#loadWithCrossfade(basePath, 'cube');
+    }
+    return this.#loadDirect(basePath, 'cube');
+  }
+
+  #loadDirect(urlOrPath, mode) {
+    if (mode === 'cube') {
+      return this.#loadCubeDirect(urlOrPath);
+    }
+    return this.#loadEquirectDirect(urlOrPath);
+  }
+
+  #loadEquirectDirect(url) {
     return new Promise((resolve, reject) => {
       const loader = new THREE.TextureLoader();
-
       loader.load(
         url,
         (texture) => {
@@ -359,8 +475,12 @@ export default class PanoramaViewer {
 
           if (this.#texture) this.#texture.dispose();
           this.#texture = texture;
+
+          this.#scene.background = null;
+          this.#sphere.visible = true;
           this.#sphere.material.map = texture;
           this.#sphere.material.needsUpdate = true;
+          this.#renderMode = 'equirect';
 
           if (this.#onLoad) this.#onLoad(texture);
           resolve(texture);
@@ -376,10 +496,50 @@ export default class PanoramaViewer {
     });
   }
 
-  #loadWithCrossfade(url) {
+  #loadCubeDirect(basePath) {
+    return new Promise((resolve, reject) => {
+      const faces = [
+        `${basePath}/px.jpg`, `${basePath}/nx.jpg`,
+        `${basePath}/py.jpg`, `${basePath}/ny.jpg`,
+        `${basePath}/pz.jpg`, `${basePath}/nz.jpg`,
+      ];
+
+      let loaded = 0;
+      const total = 6;
+
+      const loader = new THREE.CubeTextureLoader();
+      loader.load(
+        faces,
+        (cubeTexture) => {
+          cubeTexture.colorSpace = THREE.SRGBColorSpace;
+
+          if (this.#texture && this.#texture.isCubeTexture) {
+            this.#texture.dispose();
+          } else if (this.#texture) {
+            this.#texture.dispose();
+          }
+
+          this.#texture = cubeTexture;
+          this.#sphere.visible = false;
+          this.#scene.background = cubeTexture;
+          this.#renderMode = 'cube';
+
+          if (this.#onLoad) this.#onLoad(cubeTexture);
+          resolve(cubeTexture);
+        },
+        (xhr) => {
+          loaded++;
+          const pct = Math.round((loaded / total) * 100);
+          if (this.#onProgress) this.#onProgress(Math.min(pct, 99));
+        },
+        reject
+      );
+    });
+  }
+
+  #loadWithCrossfade(urlOrPath, mode) {
     this.#transitioning = true;
 
-    // Capture current view as overlay
     const canvas = this.#renderer.domElement;
     const snapshot = document.createElement('canvas');
     snapshot.width = canvas.width;
@@ -388,54 +548,34 @@ export default class PanoramaViewer {
     snapshot.className = 'scene-transition-overlay';
     this.#container.appendChild(snapshot);
 
-    // Force a render of current state
     this.#renderer.render(this.#scene, this.#camera);
 
-    return new Promise((resolve, reject) => {
-      const loader = new THREE.TextureLoader();
+    const loadFn = mode === 'cube'
+      ? this.#loadCubeDirect(urlOrPath)
+      : this.#loadEquirectDirect(urlOrPath);
 
-      loader.load(
-        url,
-        (texture) => {
-          texture.colorSpace = THREE.SRGBColorSpace;
-          texture.minFilter = THREE.LinearFilter;
-          texture.magFilter = THREE.LinearFilter;
-
-          if (this.#texture) this.#texture.dispose();
-          this.#texture = texture;
-          this.#sphere.material.map = texture;
-          this.#sphere.material.needsUpdate = true;
-
-          // Fade out overlay
-          requestAnimationFrame(() => {
-            snapshot.style.opacity = '0';
-            setTimeout(() => {
-              snapshot.remove();
-              this.#transitioning = false;
-              if (this.#onLoad) this.#onLoad(texture);
-              resolve(texture);
-            }, 500);
-          });
-        },
-        (xhr) => {
-          if (xhr.total > 0) {
-            const pct = Math.round((xhr.loaded / xhr.total) * 100);
-            if (this.#onProgress) this.#onProgress(pct);
-          }
-        },
-        (err) => {
-          snapshot.remove();
-          this.#transitioning = false;
-          reject(err);
-        }
-      );
+    return loadFn.then((texture) => {
+      return new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          snapshot.style.opacity = '0';
+          setTimeout(() => {
+            snapshot.remove();
+            this.#transitioning = false;
+            resolve(texture);
+          }, this.#crossfadeDuration);
+        });
+      });
+    }).catch((err) => {
+      snapshot.remove();
+      this.#transitioning = false;
+      throw err;
     });
   }
 
   // === Public API ===
 
   start() {
-    this.#animate();
+    this.#animate(performance.now());
   }
 
   stop() {
@@ -444,6 +584,7 @@ export default class PanoramaViewer {
 
   setAutoRotate(enabled) {
     this.#autoRotate = enabled;
+    this.#autoRotatePaused = false;
   }
 
   getAutoRotate() {
@@ -525,6 +666,10 @@ export default class PanoramaViewer {
     return this.#transitioning;
   }
 
+  getRenderMode() {
+    return this.#renderMode;
+  }
+
   onLoad(fn) { this.#onLoad = fn; }
   onProgress(fn) { this.#onProgress = fn; }
   onChange(fn) { this.#onChange = fn; }
@@ -533,6 +678,7 @@ export default class PanoramaViewer {
     this.stop();
     this.disableGyroscope();
     this.disableVR();
+    if (this.#autoRotateResumeTimer) clearTimeout(this.#autoRotateResumeTimer);
     window.removeEventListener('resize', this.#onResize);
     if (this.#texture) this.#texture.dispose();
     this.#sphere.geometry.dispose();

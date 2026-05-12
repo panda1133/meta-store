@@ -24,18 +24,22 @@ export default class SceneLoader {
 
     this.#hotspotManager.clearAll();
 
-    await this.#viewer.loadPanorama(scene.imageUrl);
+    // Pre-set camera before loading to avoid view jump
+    if (scene.initialView) {
+      this.#viewer.lookAt(scene.initialView.lon, scene.initialView.lat);
+    }
 
-    // Add hotspots from scene config
+    // Choose cube or equirect loading
+    if (scene.cubeBasePath) {
+      await this.#viewer.loadCubePanorama(scene.cubeBasePath);
+    } else {
+      await this.#viewer.loadPanorama(scene.imageUrl);
+    }
+
     if (scene.hotspots) {
       scene.hotspots.forEach(hs => {
         this.#hotspotManager.addHotspot(hs);
       });
-    }
-
-    // Set initial camera
-    if (scene.initialView) {
-      this.#viewer.lookAt(scene.initialView.lon, scene.initialView.lat);
     }
 
     this.#currentSceneId = sceneId;

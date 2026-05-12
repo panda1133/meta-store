@@ -2,8 +2,6 @@ import PanoramaViewer from './core/PanoramaViewer.js';
 import HotspotManager from './core/HotspotManager.js';
 import SceneLoader from './core/SceneLoader.js';
 
-// Scene data from https://vr.justeasy.cn/view/160221k2hr30m1n7.html
-// Tour: 擂初味擂椒拌饭效果图 (ID: 12898409)
 const SCENE_GROUPS = [
   {
     name: '默认',
@@ -11,6 +9,7 @@ const SCENE_GROUPS = [
       {
         id: 'scene-dining',
         title: '堂食',
+        cubeBasePath: '/textures/cube-dining',
         imageUrl: '/textures/pano-dining.jpg',
         thumbUrl: '/textures/thumb-dining.jpg',
         initialView: { lon: 0, lat: 0 },
@@ -27,6 +26,7 @@ const SCENE_GROUPS = [
       {
         id: 'scene-kitchen',
         title: '后厨',
+        cubeBasePath: '/textures/cube-kitchen',
         imageUrl: '/textures/pano-kitchen.jpg',
         thumbUrl: '/textures/thumb-kitchen.jpg',
         initialView: { lon: 180, lat: 0 },
@@ -53,6 +53,10 @@ class App {
   #currentAudioEl = null;
   #bgMusic = null;
   #musicPlaying = false;
+  #fakeProgressTimer = null;
+  #fakeProgress = 0;
+  #hasShownGuide = false;
+  #loadStartTime = 0;
 
   constructor() {
     const container = document.getElementById('panorama-container');
@@ -74,6 +78,7 @@ class App {
     this.#buildSceneNavigator();
     this.#viewer.start();
 
+    this.#showLoading();
     this.#sceneLoader.loadScene(DEMO_SCENES[0].id);
   }
 
@@ -84,11 +89,38 @@ class App {
     }
   }
 
-  #onProgress = (pct) => {
+  // Fake progress for when Content-Length is unavailable
+  #startFakeProgress() {
+    this.#fakeProgress = 0;
+    this.#loadStartTime = Date.now();
+    if (this.#fakeProgressTimer) clearInterval(this.#fakeProgressTimer);
+    this.#fakeProgressTimer = setInterval(() => {
+      if (this.#fakeProgress < 90) {
+        this.#fakeProgress += (90 - this.#fakeProgress) * 0.08;
+        this.#updateProgressBar(Math.round(this.#fakeProgress));
+      }
+    }, 100);
+  }
+
+  #stopFakeProgress() {
+    if (this.#fakeProgressTimer) {
+      clearInterval(this.#fakeProgressTimer);
+      this.#fakeProgressTimer = null;
+    }
+  }
+
+  #updateProgressBar(pct) {
     const fill = document.getElementById('loading-bar-fill');
     const text = document.getElementById('loading-percent');
     if (fill) fill.style.width = `${pct}%`;
     if (text) text.textContent = `${pct}%`;
+  }
+
+  #onProgress = (pct) => {
+    if (pct > 0) {
+      this.#stopFakeProgress();
+      this.#updateProgressBar(pct);
+    }
   };
 
   #onViewerChange = ({ lon }) => {
@@ -97,19 +129,45 @@ class App {
   };
 
   #showLoading() {
+    this.#loadStartTime = Date.now();
     const overlay = document.getElementById('loading-overlay');
     if (overlay) {
       overlay.classList.remove('hidden');
-      const fill = document.getElementById('loading-bar-fill');
-      const text = document.getElementById('loading-percent');
-      if (fill) fill.style.width = '0%';
-      if (text) text.textContent = '0%';
+      this.#updateProgressBar(0);
+      this.#startFakeProgress();
     }
   }
 
   #hideLoading() {
-    const overlay = document.getElementById('loading-overlay');
-    if (overlay) overlay.classList.add('hidden');
+    this.#stopFakeProgress();
+    this.#updateProgressBar(100);
+
+    const minDisplayTime = 800;
+    const elapsed = Date.now() - this.#loadStartTime;
+    const remaining = Math.max(0, minDisplayTime - elapsed);
+
+    setTimeout(() => {
+      const overlay = document.getElementById('loading-overlay');
+      if (overlay) overlay.classList.add('hidden');
+
+      if (!this.#hasShownGuide) {
+        this.#hasShownGuide = true;
+        this.#showGestureGuide();
+      }
+    }, remaining);
+  }
+
+  #showGestureGuide() {
+    const guide = document.getElementById('gesture-guide');
+    if (!guide) return;
+    guide.classList.add('visible');
+    setTimeout(() => {
+      guide.classList.remove('visible');
+    }, 3000);
+
+    guide.addEventListener('click', () => {
+      guide.classList.remove('visible');
+    }, { once: true });
   }
 
   #updateUI(sceneId, scene) {
@@ -161,13 +219,12 @@ class App {
         const enabled = !this.#viewer.getAutoRotate();
         this.#viewer.setAutoRotate(enabled);
         btnAutoRotate.classList.toggle('active', enabled);
-        // Toggle speed control visibility
         const speedCtrl = document.getElementById('speed-control');
         if (speedCtrl) speedCtrl.classList.toggle('visible', enabled);
       });
     }
 
-    // Auto-rotate speed slider
+    // Speed slider
     const speedSlider = document.getElementById('speed-slider');
     if (speedSlider) {
       speedSlider.addEventListener('input', (e) => {
@@ -212,14 +269,15 @@ class App {
     const btnVR = document.getElementById('btn-vr');
     if (btnVR) {
       btnVR.addEventListener('click', () => {
+        const viewer = document.getElementById('vr-viewer');
         if (this.#viewer.isVREnabled()) {
           this.#viewer.disableVR();
           btnVR.classList.remove('active');
-          document.getElementById('vr-viewer')?.classList.remove('vr-active');
+          viewer?.classList.remove('vr-active');
         } else {
           this.#viewer.enableVR();
           btnVR.classList.add('active');
-          document.getElementById('vr-viewer')?.classList.add('vr-active');
+          viewer?.classList.add('vr-active');
         }
       });
     }
@@ -235,7 +293,7 @@ class App {
       this.#hideLoading();
     });
 
-    // Share popup
+    // Share
     const btnShare = document.getElementById('btn-share');
     if (btnShare) {
       btnShare.addEventListener('click', () => this.#openShareModal());
@@ -249,7 +307,7 @@ class App {
       });
     }
 
-    // Phone button
+    // Phone
     const btnPhone = document.getElementById('btn-phone');
     if (btnPhone) {
       btnPhone.addEventListener('click', () => {
@@ -257,7 +315,7 @@ class App {
       });
     }
 
-    // Music toggle
+    // Music
     const btnMusic = document.getElementById('btn-music');
     if (btnMusic) {
       btnMusic.addEventListener('click', () => {
@@ -282,7 +340,6 @@ class App {
   // === Share Modal ===
 
   #openShareModal() {
-    // Close existing
     this.#closeShareModal();
 
     const url = window.location.href;
@@ -327,7 +384,6 @@ class App {
 
     document.body.appendChild(modal);
 
-    // Bind events
     modal.querySelector('.share-modal-backdrop').addEventListener('click', () => this.#closeShareModal());
     modal.querySelector('.share-modal-close').addEventListener('click', () => this.#closeShareModal());
 
